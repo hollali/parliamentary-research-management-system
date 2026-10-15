@@ -21,6 +21,7 @@ import dashboardRoutes from "./routes/dashboard.js";
 import uploadRoutes from "./routes/uploads.js";
 import teamRoutes from "./routes/teams.js";
 import templateRoutes from "./routes/templates.js";
+import mcpRoutes from "./routes/mcp.js";
 import { checkOverdueRequests } from "./lib/overdueCheck.js";
 
 const app = express();
@@ -47,6 +48,7 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/teams", teamRoutes);
 app.use("/api/templates", templateRoutes);
+app.use("/api/mcp", mcpRoutes);
 
 // Health check
 app.get("/api/health", (_req, res) => {

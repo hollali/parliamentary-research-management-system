@@ -34,6 +34,7 @@ A full-stack application for managing research requests, assignments, reports, a
    FRONTEND_URL="http://localhost:3000"
    PORT=3001
    NODE_ENV=development
+   MCP_API_TOKEN="a-long-random-shared-secret"
    ```
 
 4. Run database migrations:
@@ -199,7 +200,8 @@ Requests past their deadline while still in an active state (SUBMITTED through R
 │       ├── notifications.ts       # Notification listing and read management
 │       ├── dashboard.ts           # Metrics, analytics, activity log, workload
 │       ├── templates.ts           # Research template CRUD
-│       └── uploads.ts             # File upload and download
+│       ├── uploads.ts             # File upload and download
+│       └── mcp.ts                 # MCP adapter: PRRMS data in Parliament_MCP's REST contract (/api/mcp)
 ├── prisma/
 │   ├── schema.prisma              # Database schema (17 models, 7 enums)
 │   ├── seed.ts                    # Test data seeder (16 committees, 8 users, 6 requests)
@@ -410,6 +412,28 @@ Requests past their deadline while still in an active state (SUBMITTED through R
 | POST | `/` | Create template | Yes |
 | DELETE | `/:id` | Delete template (built-ins protected) | Yes |
 
+### MCP Adapter (`/api/mcp`)
+
+Exposes PRRMS data in the REST contract that Parliament_MCP's `ExternalApiRepository` consumes, so every MCP tool (`search_documents`, `search_mps`, `search_research`, …) is served live from PRRMS. Auth is a shared service token (`MCP_API_TOKEN`), sent as `Authorization: Bearer <token>` — separate from the JWT auth used by the other routes. If `MCP_API_TOKEN` is unset, the adapter accepts unauthenticated requests (local development only).
+
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| GET | `/` | Adapter info + capability list | Service token |
+| GET | `/documents` | Search reports/attachments (`query`, `documentType`, `yearFrom/To`, `accessLevel`, `page`, `pageSize`) | Service token |
+| GET | `/documents/:id` | Single document metadata | Service token |
+| GET | `/documents/:id/content` | Document file URI | Service token |
+| GET | `/members` | List/search users (`query`, `party`, `active`) | Service token |
+| GET | `/members/:id` | Single member | Service token |
+| GET | `/committees` | List active committees | Service token |
+| GET | `/research` | Search requests (`query`, `status`, `requesterId`, `assignedOfficer`, `page`, `pageSize`) | Service token |
+| GET | `/research/:id` | Single request (by id or `REQ-…` number) | Service token |
+| POST | `/research` | Create request (`title`, `requesterId`, `topic`, `summary`) | Service token |
+| PATCH | `/research/:id/assign` | Assign officer (`officer`: user id or name) | Service token |
+| PATCH | `/research/:id/status` | Update status (`requested`, `in_progress`, `draft`, `approved`, `published`) | Service token |
+| GET | `/itinerary` | Request deadlines as itinerary entries (`dateFrom`, `dateTo`) | Service token |
+
+Domain mapping: members ← `User` (party = department name, else `Independent`); committees ← `Committee`; research ← `ResearchRequest` with status translated both ways (`SUBMITTED`→`requested`; `ASSIGNED`/`IN_PROGRESS`→`in_progress`; `DRAFT_SUBMITTED`/`REVISION_REQUESTED`/`REVISED`→`draft`; `APPROVED`→`approved`; `DELIVERED`/`MEMBER_CONFIRMED`/`CLOSED`→`published`); documents ← `ResearchReport` + `Attachment`; itinerary ← synthesised from request deadlines.
+
 ### Health Check
 
 | Method | Endpoint | Description | Auth |
@@ -427,6 +451,7 @@ Requests past their deadline while still in an active state (SUBMITTED through R
 | `PORT` | No | `3001` | Backend server port |
 | `NODE_ENV` | No | `development` | Environment mode (`production` serves the built frontend) |
 | `VITE_API_URL` | No | `http://localhost:3001/api` | Frontend API base URL |
+| `MCP_API_TOKEN` | No | — | Shared service token for `/api/mcp`; must match `EXTERNAL_API_KEY` in Parliament_MCP. Empty = no auth (dev only) |
 | `OFFICER_CAPACITY` | No | `10` | Max active assignments per officer used for workload stats |
 | `SMTP_HOST` | No | `localhost` | SMTP server host |
 | `SMTP_PORT` | No | `587` | SMTP server port |
