@@ -262,6 +262,10 @@ const AWAITING_MEMBER_STATUSES = ["APPROVED", "DELIVERED"];
 export const MemberDashboardView: React.FC = () => {
   const { requests, currentUser, addComment, updateRequestPriority, refreshRequests, extendRequestDeadline, requestRevisionForRequest, confirmMemberSatisfaction } = useApp();
   const { toast } = useToast();
+  const [density, setDensity] = useState<"comfortable" | "compact">(() => {
+    try { return (localStorage.getItem("member.density") as any) || "comfortable"; } catch { return "comfortable"; }
+  });
+  useEffect(() => { try { localStorage.setItem("member.density", density); } catch {} }, [density]);
   const memberRequests = filterRequestsForCurrentUser(requests, currentUser);
 
   const shortId = (id: string) => (id.length > 8 ? `R#${id.slice(0, 8)}` : id);
@@ -895,12 +899,16 @@ export const MemberDashboardView: React.FC = () => {
 
       {/* Active Requests List Table */}
       <section className="bg-white border border-[#c4c5d7] rounded-lg overflow-hidden shadow-sm">
-        <div className="px-6 py-4 border-b border-[#c4c5d7] bg-[#f3f4f5]">
+        <div className="px-6 py-4 border-b border-[#c4c5d7] bg-[#f3f4f5] flex items-center justify-between flex-wrap gap-3">
           <h4 className="font-sans font-semibold text-[#191c1d]">
             Your Active Requests
           </h4>
+          <div className="flex rounded overflow-hidden border border-[#c4c5d7] bg-white shadow-sm">
+            <button onClick={() => setDensity("comfortable")} className={`px-3 py-1.5 text-xs font-bold transition-all ${density === "comfortable" ? "bg-[#0037b0] text-white" : "text-[#434655] hover:bg-gray-50"}`}>Comfortable</button>
+            <button onClick={() => setDensity("compact")} className={`px-3 py-1.5 text-xs font-bold border-l border-[#c4c5d7] transition-all ${density === "compact" ? "bg-[#0037b0] text-white" : "text-[#434655] hover:bg-gray-50"}`}>Compact</button>
+          </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto ${density === "compact" ? "text-[11px]" : "text-[13px]"}`}>
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#f3f4f5]/30 border-b border-[#c4c5d7]">

@@ -143,7 +143,10 @@ function SectionCard({
 export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut }) => {
   const { currentUser, updateProfile, preferences, savePreferences } = useApp();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<Tab>('profile');
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    try { const v = localStorage.getItem('settings.activeTab'); return (v === 'profile' || v === 'notifications' || v === 'security') ? v as Tab : 'profile'; } catch { return 'profile'; }
+  });
+  useEffect(() => { try { localStorage.setItem('settings.activeTab', activeTab); } catch {} }, [activeTab]);
 
   // ── Profile state ──
   const [pFirstName, setPFirstName] = useState(currentUser.name.split(' ')[0] || '');

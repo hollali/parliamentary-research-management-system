@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { ResearchRequest } from "../types";
 import {
@@ -63,6 +63,21 @@ export const OfficerDashboardView: React.FC<OfficerDashboardViewProps> = ({
   onNavigate,
 }) => {
   const { requests, currentUser } = useApp();
+  const [density, setDensity] = useState<"comfortable" | "compact">(() => {
+    try { return (localStorage.getItem("officer.density") as any) || "comfortable"; } catch { return "comfortable"; }
+  });
+  const [visibleCols, setVisibleCols] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem("officer.visibleCols");
+      if (raw) return new Set(JSON.parse(raw));
+    } catch {}
+    return new Set(["request", "member", "priority", "status", "deadline", "action"]);
+  });
+  const col = (k: string) => visibleCols.has(k);
+  const thPad = density === "compact" ? "px-4 py-2" : "px-6 py-3";
+  const tdPad = density === "compact" ? "px-4 py-2.5" : "px-6 py-3.5";
+  useEffect(() => { try { localStorage.setItem("officer.density", density); } catch {} }, [density]);
+  useEffect(() => { try { localStorage.setItem("officer.visibleCols", JSON.stringify([...visibleCols])); } catch {} }, [visibleCols]);
 
   const activeRequests = useMemo(
     () =>
@@ -235,17 +250,32 @@ export const OfficerDashboardView: React.FC<OfficerDashboardViewProps> = ({
 
       {/* Recent assignments */}
       <section className="bg-white border border-[#c4c5d7] rounded-lg shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#c4c5d7] bg-[#f3f4f5] flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#c4c5d7] bg-[#f3f4f5] flex items-center justify-between flex-wrap gap-3">
           <h4 className="font-sans font-semibold text-[#191c1d]">
             Your Assignments
           </h4>
-          <button
-            onClick={() => onNavigate("workflow")}
-            className="text-xs font-bold text-[#0037b0] hover:underline flex items-center gap-1 cursor-pointer"
-          >
-            View all in Workflow
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex rounded overflow-hidden border border-[#c4c5d7] bg-white shadow-sm">
+              <button onClick={() => setDensity("comfortable")} className={`px-3 py-1.5 text-xs font-bold transition-all ${density === "comfortable" ? "bg-[#0037b0] text-white" : "text-[#434655] hover:bg-gray-50"}`}>Comfortable</button>
+              <button onClick={() => setDensity("compact")} className={`px-3 py-1.5 text-xs font-bold border-l border-[#c4c5d7] transition-all ${density === "compact" ? "bg-[#0037b0] text-white" : "text-[#434655] hover:bg-gray-50"}`}>Compact</button>
+            </div>
+            <button
+              onClick={() => {
+                const all = ["request","member","priority","status","deadline","action"];
+                setVisibleCols((prev) => prev.size === all.length ? new Set(["request","status","deadline","action"]) : new Set(all));
+              }}
+              className="px-3 py-1.5 text-xs font-bold border border-[#c4c5d7] bg-white rounded shadow-sm text-[#434655] hover:bg-gray-50 transition-colors"
+            >
+              Toggle columns
+            </button>
+            <button
+              onClick={() => onNavigate("workflow")}
+              className="text-xs font-bold text-[#0037b0] hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              View all in Workflow
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         {recentRequests.length === 0 ? (
@@ -264,22 +294,22 @@ export const OfficerDashboardView: React.FC<OfficerDashboardViewProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#f3f4f5]/30 border-b border-[#c4c5d7]">
-                  <th className="px-6 py-3 text-xs font-bold text-[#747686] uppercase">
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase ${col("request") ? "" : "hidden"}`}>
                     Request
                   </th>
-                  <th className="px-6 py-3 text-xs font-bold text-[#747686] uppercase">
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase ${col("member") ? "" : "hidden"}`}>
                     Member
                   </th>
-                  <th className="px-6 py-3 text-xs font-bold text-[#747686] uppercase">
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase ${col("priority") ? "" : "hidden"}`}>
                     Priority
                   </th>
-                  <th className="px-6 py-3 text-xs font-bold text-[#747686] uppercase">
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase ${col("status") ? "" : "hidden"}`}>
                     Status
                   </th>
-                  <th className="px-6 py-3 text-xs font-bold text-[#747686] uppercase">
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase ${col("deadline") ? "" : "hidden"}`}>
                     Deadline
                   </th>
-                  <th className="px-6 py-3 text-xs font-bold text-[#747686] uppercase text-right">
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase text-right ${col("action") ? "" : "hidden"}`}>
                     Action
                   </th>
                 </tr>
@@ -293,10 +323,10 @@ export const OfficerDashboardView: React.FC<OfficerDashboardViewProps> = ({
                       className="cursor-pointer transition-colors hover:bg-[#f3f4f5]/30"
                       onClick={() => onNavigate("workflow", req.id)}
                     >
-                      <td className="px-6 py-3.5 text-xs font-bold text-[#0037b0] whitespace-nowrap">
+                      <td className={`${tdPad} text-xs font-bold text-[#0037b0] whitespace-nowrap ${col("request") ? "" : "hidden"}`}>
                         {shortId(req.id)}
                       </td>
-                      <td className="px-6 py-3.5 text-sm text-[#191c1d] font-semibold max-w-56">
+                      <td className={`${tdPad} text-sm text-[#191c1d] font-semibold max-w-56 ${col("member") ? "" : "hidden"}`}>
                         <span
                           className="block truncate"
                           title={`${req.title} — requested by ${req.member}`}
@@ -308,7 +338,7 @@ export const OfficerDashboardView: React.FC<OfficerDashboardViewProps> = ({
                           {req.member || "—"}
                         </span>
                       </td>
-                      <td className="px-6 py-3.5">
+                      <td className={`${tdPad} ${col("priority") ? "" : "hidden"}`}>
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider whitespace-nowrap ${
                             req.priority === "URGENT"
@@ -319,7 +349,7 @@ export const OfficerDashboardView: React.FC<OfficerDashboardViewProps> = ({
                           {req.priority}
                         </span>
                       </td>
-                      <td className="px-6 py-3.5">
+                      <td className={`${tdPad} ${col("status") ? "" : "hidden"}`}>
                         <div className="flex flex-col items-start gap-0.5">
                           <span
                             className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider whitespace-nowrap ${
@@ -335,7 +365,7 @@ export const OfficerDashboardView: React.FC<OfficerDashboardViewProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="px-6 py-3.5 whitespace-nowrap">
+                      <td className={`${tdPad} whitespace-nowrap ${col("deadline") ? "" : "hidden"}`}>
                         <div className="flex flex-col items-start gap-0.5">
                           <span
                             className={`text-xs font-semibold ${
@@ -370,7 +400,7 @@ export const OfficerDashboardView: React.FC<OfficerDashboardViewProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="px-6 py-3.5 text-right">
+                      <td className={`${tdPad} text-right ${col("action") ? "" : "hidden"}`}>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();

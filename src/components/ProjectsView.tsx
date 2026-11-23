@@ -58,6 +58,10 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({ onNavigate }) => {
 
   const [sortField, setSortField] = useState<string>("dateSubmittedRaw");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+  const [density, setDensity] = useState<"comfortable" | "compact">(() => {
+    try { return (localStorage.getItem("projects.density") as any) || "comfortable"; } catch { return "comfortable"; }
+  });
+  useEffect(() => { try { localStorage.setItem("projects.density", density); } catch {} }, [density]);
 
   const [viewRequest, setViewRequest] = useState<any | null>(null);
   const viewDialogRef = useDialogA11y<HTMLDivElement>({
@@ -632,9 +636,13 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({ onNavigate }) => {
               </button>
             )}
           </div>
+          <div className="flex rounded overflow-hidden border border-[#c4c5d7] bg-white shadow-sm shrink-0">
+            <button onClick={() => setDensity("comfortable")} className={`px-3 py-1.5 text-xs font-bold transition-all ${density === "comfortable" ? "bg-[#0037b0] text-white" : "text-[#434655] hover:bg-gray-50"}`}>Comfortable</button>
+            <button onClick={() => setDensity("compact")} className={`px-3 py-1.5 text-xs font-bold border-l border-[#c4c5d7] transition-all ${density === "compact" ? "bg-[#0037b0] text-white" : "text-[#434655] hover:bg-gray-50"}`}>Compact</button>
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto ${density === "compact" ? "text-[11px]" : "text-[13px]"}`}>
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#f3f4f5]/50 border-b border-[#c4c5d7]">

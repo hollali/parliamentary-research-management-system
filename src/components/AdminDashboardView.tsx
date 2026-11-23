@@ -130,6 +130,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [tableSearch, setTableSearch] = useState("");
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const [density, setDensity] = useState<"comfortable" | "compact">(() => {
+    try { return (localStorage.getItem("admin.density") as "comfortable" | "compact") || "comfortable"; } catch { return "comfortable"; }
+  });
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem("admin.visibleColumns");
+      if (raw) return new Set(JSON.parse(raw));
+    } catch {}
+    return new Set(["id", "title", "member", "officer", "status", "deadline", "actions"]);
+  });
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [insightTab, setInsightTab] = useState<"activity" | "officers" | "categories">(() => {
+    try { const v = localStorage.getItem("admin.insightTab"); return (v === "activity" || v === "officers" || v === "categories") ? v : "activity"; } catch { return "activity"; }
+  });
+  const columnMenuRef = useRef<HTMLDivElement | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
     req: ResearchRequest;
     action: "REVISION_REQUESTED" | "APPROVED" | "DELIVERED" | "CLOSED";
@@ -161,6 +176,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       document.removeEventListener("keydown", onKey);
     };
   }, [menuOpenId]);
+
+  useEffect(() => {
+    if (!showColumnMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (columnMenuRef.current && !columnMenuRef.current.contains(e.target as Node)) {
+        setShowColumnMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [showColumnMenu]);
+
+  useEffect(() => { try { localStorage.setItem("admin.density", density); } catch {} }, [density]);
+  useEffect(() => { try { localStorage.setItem("admin.insightTab", insightTab); } catch {} }, [insightTab]);
+  useEffect(() => { try { localStorage.setItem("admin.visibleColumns", JSON.stringify([...visibleColumns])); } catch {} }, [visibleColumns]);
 
   useEffect(() => {
     loadOfficers();
@@ -429,6 +459,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
+  const thPad = density === "compact" ? "px-4 py-2" : "px-6 py-3.5";
+  const tdPad = density === "compact" ? "px-4 py-2" : "px-6 py-4";
+  const col = (key: string) => visibleColumns.has(key);
+
   return (
     <div className="space-y-8 animate-fadeIn">
       {/* Page Header */}
@@ -588,10 +622,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         </button>
       </div>
 
-      {/* Pipeline Health & Category Strip */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Pipeline Health */}
-        <div className="lg:col-span-2 bg-white border border-[#c4c5d7] rounded-lg p-6 shadow-sm">
+      {/* Pipeline Health */}
+      <div className="grid grid-cols-1 gap-4">
+        <div className="bg-white border border-[#c4c5d7] rounded-lg p-6 shadow-sm">
           <div className="flex justify-between items-center mb-4">
             <h4 className="font-sans font-bold text-[#191c1d] flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-[#0037b0]" />
@@ -671,53 +704,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           )}
         </div>
 
-        {/* Research Categories */}
-        <div className="bg-white border border-[#c4c5d7] rounded-lg p-6 shadow-sm">
-          <h4 className="font-sans font-bold text-[#191c1d] flex items-center gap-2 mb-4">
-            <FileText className="w-5 h-5 text-[#0037b0]" />
-            Research Categories
-          </h4>
-          <div className="space-y-3">
-            {categoryCounts.slice(0, 6).map(([cat, count]) => {
-              const max = categoryCounts[0]?.[1] || 1;
-              const pct = Math.round((count / max) * 100);
-              const active = categoryFilter === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => toggleCategory(cat)}
-                  className={`block w-full text-left group ${active ? "" : "cursor-pointer"}`}
-                >
-                  <div className="flex justify-between items-center text-xs mb-1 gap-2">
-                    <span className={`font-semibold truncate ${active ? "text-[#0037b0]" : "text-[#434655] group-hover:text-[#0037b0]"}`}>
-                      {cat}
-                    </span>
-                    <span className={`font-bold shrink-0 ${active ? "text-[#0037b0]" : "text-gray-400"}`}>{count}</span>
-                  </div>
-                  <div className="h-1.5 bg-[#edeeef] rounded-full overflow-hidden">
-                    <div
-                      className={`h-full transition-all ${active ? "bg-[#0037b0]" : "bg-blue-300 group-hover:bg-[#0037b0]"}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </button>
-              );
-            })}
-            {categoryCounts.length > 6 && (
-              <p className="text-xs text-gray-400 italic">…and {categoryCounts.length - 6} more.</p>
-            )}
-            {categoryCounts.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <FileText className="w-7 h-7 text-gray-300 mb-2" />
-                <p className="text-sm font-semibold text-gray-500">No categories yet</p>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Categories will populate from approved research requests.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Request Management Table */}
@@ -793,6 +779,69 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 Pending
               </button>
             </div>
+
+            {/* Density toggle */}
+            <div className="flex rounded overflow-hidden border border-[#c4c5d7] bg-white shadow-sm">
+              <button
+                onClick={() => setDensity("comfortable")}
+                className={`px-3 py-1.5 text-xs font-bold transition-all ${
+                  density === "comfortable" ? "bg-[#0037b0] text-white" : "text-[#434655] hover:bg-gray-50"
+                }`}
+              >
+                Comfortable
+              </button>
+              <button
+                onClick={() => setDensity("compact")}
+                className={`px-3 py-1.5 text-xs font-bold border-l border-[#c4c5d7] transition-all ${
+                  density === "compact" ? "bg-[#0037b0] text-white" : "text-[#434655] hover:bg-gray-50"
+                }`}
+              >
+                Compact
+              </button>
+            </div>
+
+            {/* Column visibility */}
+            <div className="relative" ref={columnMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowColumnMenu((v) => !v)}
+                className="px-3 py-1.5 text-xs font-bold border border-[#c4c5d7] bg-white rounded shadow-sm text-[#434655] hover:bg-gray-50 transition-colors"
+              >
+                Columns
+              </button>
+              {showColumnMenu && (
+                <div className="absolute right-0 top-full mt-1 z-30 w-44 bg-white border border-[#c4c5d7] rounded-lg shadow-xl py-2 text-left">
+                  {[
+                    { key: "id", label: "Request ID" },
+                    { key: "title", label: "Title" },
+                    { key: "member", label: "MP / RA" },
+                    { key: "officer", label: "Assigned Officer" },
+                    { key: "status", label: "Status" },
+                    { key: "deadline", label: "Deadline" },
+                  ].map((c) => (
+                    <label
+                      key={c.key}
+                      className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-[#434655] hover:bg-blue-50 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={visibleColumns.has(c.key)}
+                        onChange={(e) => {
+                          setVisibleColumns((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(c.key);
+                            else next.delete(c.key);
+                            return next;
+                          });
+                        }}
+                        className="accent-[#0037b0]"
+                      />
+                      {c.label}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -859,25 +908,37 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#f3f4f5]/50 border-b border-[#c4c5d7]">
-                <th className="px-6 py-3.5 text-xs font-bold text-[#747686] uppercase tracking-wider">
-                  Request ID
-                </th>
-                <th className="px-6 py-3.5 text-xs font-bold text-[#747686] uppercase tracking-wider">
-                  Title
-                </th>
-                <th className="px-6 py-3.5 text-xs font-bold text-[#747686] uppercase tracking-wider">
-                  MP / RA
-                </th>
-                <th className="px-6 py-3.5 text-xs font-bold text-[#747686] uppercase tracking-wider">
-                  Assigned Officer
-                </th>
-                <th className="px-6 py-3.5 text-xs font-bold text-[#747686] uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3.5 text-xs font-bold text-[#747686] uppercase tracking-wider">
-                  Deadline
-                </th>
-                <th className="px-6 py-3.5 text-xs font-bold text-[#747686] uppercase tracking-wider text-right">
+                {col("id") && (
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase tracking-wider`}>
+                    Request ID
+                  </th>
+                )}
+                {col("title") && (
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase tracking-wider`}>
+                    Title
+                  </th>
+                )}
+                {col("member") && (
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase tracking-wider`}>
+                    MP / RA
+                  </th>
+                )}
+                {col("officer") && (
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase tracking-wider`}>
+                    Assigned Officer
+                  </th>
+                )}
+                {col("status") && (
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase tracking-wider`}>
+                    Status
+                  </th>
+                )}
+                {col("deadline") && (
+                  <th className={`${thPad} text-xs font-bold text-[#747686] uppercase tracking-wider`}>
+                    Deadline
+                  </th>
+                )}
+                <th className={`${thPad} text-xs font-bold text-[#747686] uppercase tracking-wider text-right`}>
                   Actions
                 </th>
               </tr>
@@ -891,7 +952,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 >
                   {/* ID & Priority Flag */}
                   <td
-                    className="px-6 py-4 font-bold text-sm text-[#191c1d]"
+                    className={`${tdPad} font-bold text-sm text-[#191c1d] ${col("id") ? "" : "hidden"}`}
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="flex items-center gap-2">
@@ -928,7 +989,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </td>
 
                   {/* Title and Category */}
-                  <td className="px-6 py-4">
+                  <td className={`${tdPad} ${col("title") ? "" : "hidden"}`}>
                     <div className="max-w-70">
                       <p className="font-semibold text-sm text-[#191c1d] truncate group-hover:text-[#0037b0] transition-colors">
                         {req.title}
@@ -943,7 +1004,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </td>
 
                   {/* MP / Member */}
-                  <td className="px-6 py-4 text-sm text-[#191c1d]">
+                  <td className={`${tdPad} text-sm text-[#191c1d] ${col("member") ? "" : "hidden"}`}>
                     <span
                       className="block max-w-40 truncate whitespace-nowrap"
                       title={req.member}
@@ -954,7 +1015,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                   {/* Assigned Officer */}
                   <td
-                    className="px-6 py-4"
+                    className={`${tdPad} ${col("officer") ? "" : "hidden"}`}
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="min-w-37.5">
@@ -1041,7 +1102,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </td>
 
                   {/* Status */}
-                  <td className="px-6 py-4">
+                  <td className={`${tdPad} ${col("status") ? "" : "hidden"}`}>
                     <div className="flex flex-col items-start gap-0.5">
                       {getStatusBadge(req.status)}
                       {nextActionHint(req.status) && (
@@ -1053,7 +1114,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </td>
 
                   {/* Deadline */}
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className={`${tdPad} whitespace-nowrap ${col("deadline") ? "" : "hidden"}`}>
                     <div className="flex flex-col items-start gap-0.5">
                       <span
                         className={`text-sm font-semibold ${
@@ -1097,7 +1158,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                   {/* Actions */}
                   <td
-                    className="px-6 py-4 text-right"
+                    className={`${tdPad} text-right ${col("actions") ? "" : "hidden"}`}
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="flex items-center justify-end gap-1.5">
@@ -1454,23 +1515,43 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         </div>
       )}
 
-      {/* Bottom Layout: Notifications Feed & Officer Capacity Widgets */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Directorate Activity log */}
-        <div className="lg:col-span-2 bg-white border border-[#c4c5d7] rounded-lg p-6 shadow-sm">
-          <div className="flex justify-between items-center mb-6">
-            <h4 className="font-sans font-bold text-[#191c1d] flex items-center gap-2">
-              <Activity className="w-5 h-5 text-[#0037b0]" />
-              Directorate Activity
-            </h4>
+      {/* Insights (tabbed to reduce cognitive load) */}
+      <div className="bg-white border border-[#c4c5d7] rounded-lg p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
+          <div className="flex gap-1 bg-[#f3f4f5] rounded-lg p-1">
+            {[
+              { key: "activity", label: `Activity (${history.length})`, Icon: Activity },
+              { key: "officers", label: `Officers (${officers.length})`, Icon: UserPlus },
+              { key: "categories", label: `Categories (${categoryCounts.length})`, Icon: FileText },
+            ].map((t) => {
+              const active = insightTab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setInsightTab(t.key as "activity" | "officers" | "categories")}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors ${
+                    active ? "bg-white text-[#0037b0] shadow-sm" : "text-[#434655] hover:text-[#0037b0]"
+                  }`}
+                >
+                  <t.Icon className="w-3.5 h-3.5" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+          {insightTab === "activity" && (
             <button
               onClick={() => onNavigate('audit')}
               className="text-[#0037b0] text-sm font-semibold hover:underline"
             >
               View Log
             </button>
-          </div>
-          <div className="space-y-6">
+          )}
+        </div>
+        {insightTab === "activity" && (
+          <>
+            <div className="space-y-6">
             {paginatedActivity.map((log) => (
               <div className="flex gap-4" key={log.id}>
                 <div
@@ -1502,15 +1583,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             onPageChange={setActivityPage}
             label="activity entries"
           />
-        </div>
-
-        {/* Assigned Staff Capacity directories */}
-        <div className="bg-white border border-[#c4c5d7] rounded-lg p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <h4 className="font-sans font-bold text-[#191c1d] flex items-center gap-2 mb-4">
-              <UserPlus className="w-4 h-4 text-[#0037b0]" />
-              Officer Capacity
-            </h4>
+          </>
+        )}
+        {insightTab === "officers" && (
+          <>
+          <div className="space-y-5">
             {officers.filter((o: any) => (o._count?.assignedRequests || 0) / 10 > 0.7).length > 0 && (
               <p className="text-[11px] font-semibold text-[#ba1a1a] bg-[#fff5f4] border border-[#ba1a1a]/20 rounded-lg px-2.5 py-1.5 mb-4 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -1518,7 +1595,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 {officers.filter((o: any) => (o._count?.assignedRequests || 0) / 10 > 0.7).length > 1 ? "s" : ""} at or near capacity
               </p>
             )}
-            <div className="space-y-5">
               {officersError ? (
                 <div className="bg-red-50 border border-red-200 rounded-lg">
                   <div className="flex items-center justify-between px-3 py-2.5">
@@ -1600,7 +1676,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 label="officers"
               />
             </div>
-          </div>
 
           <button
             onClick={() => onNavigate("members")}
@@ -1608,7 +1683,50 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           >
             Manage Research Staff
           </button>
-        </div>
+          </>
+        )}
+        {insightTab === "categories" && (
+          <div className="space-y-3">
+            {categoryCounts.slice(0, 6).map(([cat, count]) => {
+              const max = categoryCounts[0]?.[1] || 1;
+              const pct = Math.round((count / max) * 100);
+              const active = categoryFilter === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => toggleCategory(cat)}
+                  className={`block w-full text-left group ${active ? "" : "cursor-pointer"}`}
+                >
+                  <div className="flex justify-between items-center text-xs mb-1 gap-2">
+                    <span className={`font-semibold truncate ${active ? "text-[#0037b0]" : "text-[#434655] group-hover:text-[#0037b0]"}`}>
+                      {cat}
+                    </span>
+                    <span className={`font-bold shrink-0 ${active ? "text-[#0037b0]" : "text-gray-400"}`}>{count}</span>
+                  </div>
+                  <div className="h-1.5 bg-[#edeeef] rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all ${active ? "bg-[#0037b0]" : "bg-blue-300 group-hover:bg-[#0037b0]"}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+            {categoryCounts.length > 6 && (
+              <p className="text-xs text-gray-400 italic">…and {categoryCounts.length - 6} more.</p>
+            )}
+            {categoryCounts.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <FileText className="w-7 h-7 text-gray-300 mb-2" />
+                <p className="text-sm font-semibold text-gray-500">No categories yet</p>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Categories will populate from approved research requests.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {/* Status transition confirm modal */}
       {confirmAction && (
