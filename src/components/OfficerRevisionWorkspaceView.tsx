@@ -60,7 +60,7 @@ export const OfficerRevisionWorkspaceView: React.FC<OfficerRevisionWorkspaceView
   const [reportId, setReportId] = useState<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(1);
   const [attachments, setAttachments] = useState<any[]>([]);
-  const [attachmentsError, setAttachmentsError] = useState(false);
+  const [attachmentsError, setAttachmentsError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<any>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -290,9 +290,9 @@ export const OfficerRevisionWorkspaceView: React.FC<OfficerRevisionWorkspaceView
         if (Array.isArray(data)) {
           setAttachments(data);
         }
-        setAttachmentsError(false);
+        setAttachmentsError(null);
       })
-      .catch(() => setAttachmentsError(true));
+      .catch((err: any) => setAttachmentsError(err?.message || 'Could not load attachments.'));
 
     return () => {
       clearTimeout(watchdog);
@@ -462,8 +462,8 @@ export const OfficerRevisionWorkspaceView: React.FC<OfficerRevisionWorkspaceView
         const result = await uploadFile(requestId, files[i]);
         setAttachments(prev => [result, ...prev]);
         setUploadProgress(Math.round(((i + 1) / files.length) * 100));
-      } catch {
-        // continue with next file
+      } catch (err: any) {
+        toast.error(err?.message || `Failed to upload "${files[i].name}"`);
       }
     }
     setUploading(false);
@@ -487,14 +487,14 @@ export const OfficerRevisionWorkspaceView: React.FC<OfficerRevisionWorkspaceView
   };
 
   const retryAttachments = useCallback(() => {
-    setAttachmentsError(false);
+    setAttachmentsError(null);
     getAttachments(requestId)
       .then((data: any) => {
         if (Array.isArray(data)) {
           setAttachments(data);
         }
       })
-      .catch(() => setAttachmentsError(true));
+      .catch((err: any) => setAttachmentsError(err?.message || 'Could not load attachments.'));
   }, [requestId]);
 
   if (loading) {
@@ -813,7 +813,7 @@ export const OfficerRevisionWorkspaceView: React.FC<OfficerRevisionWorkspaceView
           <div className="flex items-center justify-between bg-red-50 border border-red-200 rounded-lg px-3 py-2">
             <p className="text-[11px] font-semibold text-[#ba1a1a] flex items-center gap-1.5">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              Could not load attachments.
+              {attachmentsError}
             </p>
             <button
               onClick={retryAttachments}
