@@ -62,8 +62,8 @@ deploy_production:
       when: on_success
     - when: never
   script:
-    - sudo /usr/local/bin/deploy-parly-scribe.sh
-  resource_group: parly-scribe-production
+    - sudo /usr/local/bin/deploy-parl-research-hub.sh
+  resource_group: parl-research-hub-production
   environment:
     name: production
     url: https://develop.parliament.gh/parl-research-hub/
