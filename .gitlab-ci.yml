@@ -1,0 +1,69 @@
+stages:
+  - test
+  - deploy
+
+default:
+  image: node:20
+  tags:
+    - parly-prod
+
+variables:
+  NODE_ENV: ci
+  DATABASE_URL: postgresql://prrms:prrms@localhost:5432/prrms_ci
+  JWT_SECRET: ci-only-secret-not-used-by-any-real-deployment
+  VITE_API_URL: https://develop.parliament.gh/parl-research-hub/api
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
+
+cache:
+  key:
+    files:
+      - package-lock.json
+  paths:
+    - .npm/
+
+backend_smoke:
+  stage: test
+  tags:
+    - parly-prod
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - npm ci
+    - npx prisma generate
+    - npm run lint
+    - npm run test:run
+
+frontend_build:
+  stage: test
+  tags:
+    - parly-prod
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - npm ci
+    - npx prisma generate
+    - npm run build
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 week
+
+deploy_production:
+  stage: deploy
+  tags:
+    - parly-prod
+  needs:
+    - backend_smoke
+    - frontend_build
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"'
+      when: on_success
+    - when: never
+  script:
+    - sudo /usr/local/bin/deploy-parly-scribe.sh
+  resource_group: parly-scribe-production
+  environment:
+    name: production
+    url: https://develop.parliament.gh/parl-research-hub/
