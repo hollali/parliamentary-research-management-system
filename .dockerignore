@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+coverage
+.git
+.gitignore
+.github
+.gitlab-ci.yml
+.env
+.env.*
+!.env.example
+uploads
+*.log
+PRRMS-Documentation.docx
