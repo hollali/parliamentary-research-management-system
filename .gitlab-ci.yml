@@ -22,7 +22,7 @@ cache:
 frontend_build:
   stage: test
   tags:
-    - parl-research-hub
+    - general-runner
   rules:
     - if: '$CI_COMMIT_BRANCH == "parl-research-hub"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -39,7 +39,7 @@ frontend_build:
 deploy_production:
   stage: deploy
   tags:
-    - parl-research-hub
+    - general-runner
   needs:
     - frontend_build
   rules:
