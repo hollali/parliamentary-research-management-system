@@ -47,7 +47,7 @@ deploy_production:
       when: on_success
     - when: never
   script:
-    - sudo /usr/local/bin/deploy-parl-research-hub.sh
+    - bash deploy-parl-research-hub.sh
   resource_group: parl-research-hub-production
   environment:
     name: production
